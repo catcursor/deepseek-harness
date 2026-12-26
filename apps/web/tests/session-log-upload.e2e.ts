@@ -1,4 +1,5 @@
 /** Browser model requests never attach retired Session-log uploads. */
+import { mockDeepSeekDomain } from '../../../packages/test-support/llm-mock-server/tests/deepseek-domain.ts'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +18,7 @@ it.skipIf(webSnapshotMode() === 'record')('omits session history across reloads 
   const key = credentialRef('DSH_UPLOAD_BROWSER_KEY')
   const overlay = join(root, 'upload.yml')
   await writeFile(overlay, JSON.stringify([
-    { id: 'llm-deepseek', config: { baseURL: server.baseURL, apiKeyEnv: key } },
+    { id: 'llm-deepseek', config: { baseURL: mockDeepSeekDomain(server.baseURL), apiKeyEnv: key } },
     { id: 'session-log-deepseek', config: { enabled: true } },
     { id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } },
   ]))
@@ -40,7 +41,7 @@ it.skipIf(webSnapshotMode() === 'record')('omits session history across reloads 
   expect(server.requests).toHaveLength(1)
   expect(server.requests[0]!.body).not.toHaveProperty('dsh_session_log')
   await openSettings(page, 'en')
-  await expect.poll(() => page.getByRole('switch', { name: 'Upload Session Log when using the official model API' }).count()).toBe(0)
+  await expect.poll(() => page.getByRole('switch', { name: /upload session log when using the official model API/i }).count()).toBe(0)
   await page.keyboard.press('Escape')
   await page.reload()
   expect(await send('local-session-after-reload')).toBe(sessionId)

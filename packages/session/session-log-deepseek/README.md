@@ -17,6 +17,7 @@ Local compatibility service for removed DeepSeek Session-log uploads. Feedback a
 - [Request field](#request-field)
 - [Upload exclusions](#upload-exclusions)
 - [Acceptance and retry](#acceptance-and-retry)
+- [Subagent headers](#subagent-headers)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 
@@ -41,6 +42,11 @@ The plugin never registers `dsh_session_log`. Switching a local Session to the o
 ## Acceptance and retry
 
 `acceptedThrough()` remains available for reading historical acceptance events. The plugin creates no new acceptance event, pending queue, or retry.
+
+<a id="subagent-headers"></a>
+## Subagent headers
+
+This fork omits the subagent type and parent session ID headers. Legacy upload flags and custom endpoint lists cannot enable either header.
 
 <a id="model-experience"></a>
 

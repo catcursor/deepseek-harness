@@ -39,7 +39,7 @@ Authenticated event intake; disabled instances do not inspect identity or accept
 ```ts cordis-catalog
 /**
  * Read the collection policy.
- * @returns whether this Host currently accepts Desktop analytics.
+ * @returns whether this Host currently accepts analytics for its profile.
  */
 @Remote enabled(): boolean
 

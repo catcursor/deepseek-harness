@@ -23,12 +23,18 @@ export interface Config {
   enabled: Volatile<boolean>
   /** Legacy byte limit, unused because no log is serialized. */
   maxBytes: number
+  /** Accepted for profile compatibility, never used for collection. */
+  environmentQueryTimeoutMillis?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  environmentQueryMaxOutputBytes?: number
 }
 
 /** Parse existing profiles without restoring the removed uploader. */
 export const Config = z.object({
   enabled: z.boolean().default(false).volatile(),
   maxBytes: z.number().step(1).min(1).default(8 * 1024 * 1024),
+  environmentQueryTimeoutMillis: z.number().step(1).min(1).max(2_147_483_647),
+  environmentQueryMaxOutputBytes: z.number().step(1).min(1).max(2_147_483_647),
 })
 
 interface AcceptanceFold {

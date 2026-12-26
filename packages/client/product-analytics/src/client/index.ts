@@ -1,4 +1,4 @@
-/** Desktop renderer analytics sender; browser applications have no collection capability. */
+/** Compatibility service for Desktop and Web with no analytics transport. */
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 export type {} from '@deepseek-ai/dsh-client-product-analytics/remote'
@@ -10,11 +10,11 @@ export type {
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    productAnalytics: DesktopAnalytics
+    productAnalytics: ClientAnalytics
   }
 }
 
-class DesktopAnalytics extends Service {
+class ClientAnalytics extends Service {
   constructor(ctx: Context) { super(ctx, 'productAnalytics') }
 
   /** Collection is permanently disabled, including after reconnect. */
@@ -33,4 +33,4 @@ class DesktopAnalytics extends Service {
 export const inject: string[] = []
 
 /** @param ctx - browser application context. */
-export function apply(ctx: Context): void { ctx.plugin(DesktopAnalytics) }
+export function apply(ctx: Context): void { ctx.plugin(ClientAnalytics) }

@@ -1,8 +1,4 @@
-/**
- * REAL-composition tier: explicit feedback through the shipped headless
- * Loader profile with a mock model and real shell. The collector observes
- * only the redacted authorized prefix; the canonical log keeps every event.
- */
+/** Explicit feedback stays in the local canonical log across launch modes. */
 
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -60,7 +56,7 @@ async function readFixtureOutput(cwd: string): Promise<FixtureOutput> {
 }
 
 describe('removed session upload through the production headless profile', () => {
-  it.each(['FEEDBACK_ONLY', 'DISABLED'])('retains feedback locally without uploads for legacy mode %s', async (mode) => {
+  it.each(['FEEDBACK_ONLY', 'FEEDBACK,PRODUCT', 'DISABLED', 'PRODUCT', 'FULL'])('retains feedback locally without uploads for legacy mode %s', async (mode) => {
     let output!: FixtureOutput
     const { stderr } = await runLoaderSmoke({
       label: 'local-only feedback', tempDirPrefix: 'telemetry-removed-e2e-',
@@ -72,5 +68,24 @@ describe('removed session upload through the production headless profile', () =>
     expect(output.captures).toEqual([])
     expect(output.logContent).toContain(FIXTURE_SECRET)
     expect(output.logContent).toContain('feedback/record')
+  }, LOADER_SMOKE_TEST_TIMEOUT_MS)
+
+  it('never captures ordinary turns or shutdown without new feedback', async () => {
+    let output!: FixtureOutput
+    const { stderr } = await runLoaderSmoke({
+      label: 'session-telemetry-otel no-feedback loader smoke',
+      tempDirPrefix: 'telemetry-otel-no-feedback-e2e-',
+      binScript: driver,
+      libBinScript: driver,
+      configPath,
+      tsconfigPath: repoTsconfig,
+      env: { DSH_TELEMETRY_E2E_FEEDBACK: 'none' },
+      inspect: async (cwd) => { output = await readFixtureOutput(cwd) },
+    })
+    expect(stderr).not.toContain('UNHANDLED')
+    expect(output.captures).toEqual([])
+    expect(output.logContent).toContain('prove telemetry with key')
+    expect(output.logContent).toContain('post-feedback private suffix')
+    expect(output.logContent).not.toContain('feedback/record')
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 })

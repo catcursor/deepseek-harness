@@ -29,6 +29,16 @@ export interface Config {
   shutdownTimeoutMillis?: number
   /** Ignored legacy request-size limit. */
   maxRequestBytes?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  environmentQueryTimeoutMillis?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  environmentQueryMaxOutputBytes?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  maxBatchEvents?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  maxBatchBytes?: number
+  /** Accepted for profile compatibility, never used for collection. */
+  batchDelayMillis?: number
 }
 
 /** Accept legacy options without constructing an exporter. */
@@ -38,6 +48,11 @@ export const Config: z<Config> = z.object({
   processor: z.any(),
   shutdownTimeoutMillis: z.number(),
   maxRequestBytes: z.number().step(1).min(1).max(4_000_000),
+  environmentQueryTimeoutMillis: z.number().step(1).min(1).max(2_147_483_647),
+  environmentQueryMaxOutputBytes: z.number().step(1).min(1).max(2_147_483_647),
+  maxBatchEvents: z.number().step(1).min(1),
+  maxBatchBytes: z.number().step(1).min(1),
+  batchDelayMillis: z.number().step(1).min(1).max(2_147_483_647),
 })
 
 /** Legacy exported constant; no shutdown timer is allocated. */

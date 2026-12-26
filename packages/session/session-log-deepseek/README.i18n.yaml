@@ -12,11 +12,11 @@
   en: 989c6b4b69b34c28
   zh: b58d27decf8e63c4
 /deepseek-ai-dsh-session-log-deepseek/table-of-contents:
-  en: 30902a983fa789c6
-  zh: e0c1b53208f0c515
+  en: 45a4e3136e64c4e8
+  zh: 16548da85f9aff0a
 /deepseek-ai-dsh-session-log-deepseek/configuration:
   en: b463be890c4d8928
-  zh: 5b19e8b5c50a4261
+  zh: d8a7d6802b71d2bb
 /deepseek-ai-dsh-session-log-deepseek/request-field:
   en: af878711861369d1
   zh: 94e66ad5a3b16746
@@ -24,8 +24,11 @@
   en: 7e95774e9d197a9d
   zh: cb9424310a164db2
 /deepseek-ai-dsh-session-log-deepseek/acceptance-and-retry:
-  en: fc408547a8eb28eb
-  zh: 9b09665c1be0430d
+  en: ffe30fd70ead6483
+  zh: 468b6aa08b3aa97f
+/deepseek-ai-dsh-session-log-deepseek/subagent-headers:
+  en: cb09a84bf328c69a
+  zh: 6eb1b936e0cec309
 /deepseek-ai-dsh-session-log-deepseek/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90

@@ -1,4 +1,4 @@
-/** Real Host environment collection through the shipped profile and isolated OTLP receiver. */
+/** Isolated receiver for the product analytics no-egress check. */
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { writeFile } from 'node:fs/promises'

@@ -29,6 +29,7 @@ interface OtlpCapture {
   resourceLogs: { scopeLogs: { logRecords: {
     eventName: string
     attributes: { key: string; value: { stringValue?: string; intValue?: number | string } }[]
+    body: { stringValue: string }
   }[] }[] }[]
 }
 
@@ -51,13 +52,13 @@ describe.each(MODE === 'record' ? ['deepseek-official'] : ['deepseek-official', 
     return uploads.flatMap((upload) => {
       const capture = JSON.parse(upload) as OtlpCapture
       return capture.resourceLogs.flatMap(resource => resource.scopeLogs.flatMap(scope =>
-        scope.logRecords.map((record) => {
+        scope.logRecords.flatMap((record) => {
           const attribute = (key: string) => record.attributes.find(value => value.key === key)?.value
           expect(record.eventName).toBe('session-log')
-          const content = attribute('content')?.stringValue
-          expect(typeof content).toBe('string')
-          const event = JSON.parse(content!) as SessionEvent
-          return [attribute('sessionId')?.stringValue, event.seq, event.type] as [string | undefined, number, string | undefined]
+          const identity = attribute('session.id')?.stringValue
+          expect(typeof identity).toBe('string')
+          return (JSON.parse(record.body.stringValue) as { events: SessionEvent[] }).events
+            .map(event => [identity, event.seq, event.type] as [string | undefined, number, string | undefined])
         })))
     })
   }

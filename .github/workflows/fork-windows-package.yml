@@ -34,7 +34,7 @@ jobs:
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '24'
+          node-version: '^24.22.3'
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
@@ -71,11 +71,14 @@ jobs:
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '24'
+          node-version: '^24.22.3'
           cache: pnpm
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.13'
+      - uses: actions/setup-dotnet@v5.4.0
+        with:
+          dotnet-version: '10.0.x'
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
       - name: Verify privacy and packaging regressions
@@ -83,6 +86,7 @@ jobs:
           pnpm exec vitest run
           packages/session/session-log-deepseek/tests/config.spec.ts
           packages/session/session-log-deepseek/tests/upload.spec.ts
+          packages/session/session-log-deepseek/tests/subagent-headers.spec.ts
           packages/session/session-log-deepseek/tests/feedback-composition.spec.ts
           packages/session/session-telemetry-otel/tests/otel.spec.ts
           packages/session/session-telemetry-otel/tests/egress.spec.ts
@@ -90,8 +94,10 @@ jobs:
           packages/client/product-analytics/tests/collection.host.spec.ts
           packages/client/product-analytics/tests/collection.client.spec.ts
           packages/bundle/base/tests/base.spec.ts
+          packages/bundle/web-app/tests/product-analytics.spec.ts
+          packages/llm/llm-deepseek/tests/adapter.spec.ts
           packages/llm/llm-deepseek/tests/loader-composition.spec.ts
-          packages/experimental/translator/tests/deepseek.spec.ts
+          packages/experimental/translator/tests/llm.spec.ts
           apps/desktop/tests/desktop-package-environment.spec.ts
           apps/desktop/tests/macos-signature.spec.ts
           apps/desktop/tests/package-target.spec.ts
