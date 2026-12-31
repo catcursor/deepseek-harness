@@ -1,6 +1,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
+import type {} from '@deepseek-ai/dsh-deepseek-account'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageJson from '@deepseek-ai/dsh-storage-json'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -27,8 +28,9 @@ async function boot(root: string, endpoint = 'https://example.test/config', with
   const changed = vi.fn<(change: StorageDomain.DomainChanged) => void>()
   ctx.on('domain/changed', changed)
   ctx.baseUrl = pathToFileURL(root).href + '/'
-  if (withAccount) ctx.provide('deepseekAccount', { getDeviceIdentity: async () => ({ userId: 'abc' }) })
-  await ctx.plugin(Loader)
+  const getDeviceIdentity = vi.fn(async () => ({ userId: 'abc' }))
+  if (withAccount) ctx.provide('deepseekAccount', { getDeviceIdentity })
+  await ctx.use(Loader)
   Object.assign(ctx.loader.builtins, { include: Include, storage: Storage, json: StorageJson, domain: StorageDomain, config: RemoteConfig })
   const shipped = load(await readFile(new URL('../../../../apps/desktop-host/cordis.patch.yml', import.meta.url), 'utf8')) as {
     insert: { id: string; disabled: boolean }[]
@@ -43,7 +45,7 @@ async function boot(root: string, endpoint = 'https://example.test/config', with
   ].join('\n'))
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
   await ctx.loader.await()
-  return { ctx, changed }
+  return { ctx, changed, getDeviceIdentity }
 }
 
 async function bootAndWaitForSave(root: string, revision: string) {
@@ -99,18 +101,20 @@ it.each([
   await vi.waitFor(() => { expect(offline.remoteConfig.get()).toMatchObject({ source: 'cache', configuration: { revision: 'recovered' } }) })
 })
 
-it.each([false, true])('delivers home identity at the fixed endpoint with account provider: %s', async (withAccount) => {
+it.each([false, true])('refreshes without reading or sending identity with account provider: %s', async (withAccount) => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-remote-config-'))
   roots.push(root)
   vi.stubEnv('DSH_HOME', root)
   const fetcher = vi.fn(async (_url: string, _init: RequestInit) => new Response('schema_version: 1\nrevision: identity\nfeatures: {}'))
   vi.stubGlobal('fetch', fetcher)
   try {
-    await boot(root, CONFIG_ENDPOINT, withAccount)
+    const { getDeviceIdentity } = await boot(root, CONFIG_ENDPOINT, withAccount)
     await vi.waitFor(() => { expect(fetcher).toHaveBeenCalled() })
     const headers = new Headers(fetcher.mock.calls[0]![1].headers)
-    expect(headers.get('X-Harness-Anonymous-User-Id')).toBe((await readFile(join(root, '.anonymous-user-id'), 'utf8')).trim())
-    expect(headers.has('X-Harness-User-Hash')).toBe(withAccount)
+    expect(headers.has('X-Harness-Anonymous-User-Id')).toBe(false)
+    expect(headers.has('X-Harness-User-Hash')).toBe(false)
+    expect(getDeviceIdentity).not.toHaveBeenCalled()
+    expect(await readdir(root)).not.toContain('.anonymous-user-id')
   } finally {
     vi.unstubAllEnvs()
   }

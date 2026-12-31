@@ -10,7 +10,7 @@ it('does not construct an exporter or queue even with a legacy collector configu
   contexts.push(ctx)
   const createEventReporter = vi.fn(() => { throw new Error('must not construct an exporter') })
   ctx.provide('otel', { createEventReporter } as never)
-  const fiber = await ctx.plugin(ProductTelemetry, {
+  const fiber = await ctx.use(ProductTelemetry, {
     endpoint: 'https://collector.invalid/v1/logs', serviceName: 'test', serviceVersion: '1',
     maxExportBatchSize: 1, scheduledDelayMillis: 1,
   })
@@ -23,6 +23,6 @@ it('has no default collector and mounts without an OTel provider', async () => {
   expect(Config({ serviceName: 'test', serviceVersion: '1' }).endpoint).toBe('')
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(ProductTelemetry, { serviceName: 'test', serviceVersion: '1' })
+  await ctx.use(ProductTelemetry, { serviceName: 'test', serviceVersion: '1' })
   ctx.productTelemetry.emit({ eventName: 'desktop_app_launch', timestamp: 1, body: 'discarded' })
 })

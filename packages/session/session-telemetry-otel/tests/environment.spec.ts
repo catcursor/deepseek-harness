@@ -1,171 +1,87 @@
 import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { ANONYMOUS_USER_ID_FILE_NAME } from '@deepseek-ai/dsh-anonymous-user-id'
 import OTel from '@deepseek-ai/dsh-otel'
 import { Context } from '@deepseek-ai/cordis'
-import { createServer, type Server } from 'node:http'
+import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { recordFeedback } from '@deepseek-ai/dsh-command-feedback'
-import { collectEnvironment, type EnvironmentAttributes } from '@deepseek-ai/dsh-host-environment'
+import { collectEnvironment } from '@deepseek-ai/dsh-host-environment'
 import OpenTelemetrySessionBackend, { SessionTelemetryMode } from '../src/index.ts'
 import { shellEnvironmentAttributes } from '../src/environment.ts'
-
-/**
- * Host-snapshot scheduling: the first capture waits for the one bounded
- * environment collection, and disposal releases the records it holds.
- */
 
 vi.mock('@deepseek-ai/dsh-host-environment', async importOriginal => ({
   ...await importOriginal<typeof import('@deepseek-ai/dsh-host-environment')>(),
   collectEnvironment: vi.fn(),
 }))
 
-// The backend resolves the harness home's anonymous user id at construction;
-// pin DSH_HOME to a temp dir so the suite never touches the ambient ~/.dsh.
-let tempHome: string
-let previousDshHome: string | undefined
-beforeAll(() => {
-  tempHome = mkdtempSync(join(tmpdir(), 'dsh-otel-env-home-'))
-  previousDshHome = process.env.DSH_HOME
-  process.env.DSH_HOME = tempHome
-})
-afterAll(() => {
-  if (previousDshHome === undefined) delete process.env.DSH_HOME
-  else process.env.DSH_HOME = previousDshHome
-  rmSync(tempHome, { recursive: true, force: true })
-})
+it.each([undefined, SessionTelemetryMode.DISABLED, SessionTelemetryMode.FEEDBACK_ONLY])(
+  'keeps feedback local without collecting environment or identity in mode %s',
+  async (mode) => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-otel-env-home-'))
+    vi.stubEnv('DSH_HOME', home)
+    vi.mocked(collectEnvironment).mockClear()
+    onTestFinished(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    })
 
-interface Capture {
-  body: {
-    resourceLogs: {
-      scopeLogs: {
-        logRecords: {
-          attributes?: { key: string; value: Record<string, unknown> }[]
-        }[]
-      }[]
-    }[]
-  }
-}
-
-const servers: Server[] = []
-beforeEach(() => { vi.mocked(collectEnvironment).mockReset() })
-afterEach(async () => {
-  for (const server of servers.splice(0)) {
-    const closed = once(server, 'close')
-    server.close()
-    server.closeAllConnections()
-    await closed
-  }
-})
-
-async function mockCollector(): Promise<{ url: string; captures: Capture[] }> {
-  const captures: Capture[] = []
-  const server = createServer((request, response) => {
-    const chunks: Buffer[] = []
-    request.on('data', (chunk: Buffer) => chunks.push(chunk))
-    request.on('end', () => {
-      captures.push({ body: JSON.parse(Buffer.concat(chunks).toString()) as Capture['body'] })
+    const received = vi.fn()
+    const server = createServer((request, response) => {
+      received()
+      request.resume()
       response.writeHead(200, { 'content-type': 'application/json' }).end('{}')
     })
-  })
-  servers.push(server)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const address = server.address()
-  if (address === null || typeof address === 'string') throw new Error('no collector port')
-  return { url: `http://127.0.0.1:${String(address.port)}/v1/logs`, captures }
-}
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    onTestFinished(async () => {
+      const closed = once(server, 'close')
+      server.close()
+      server.closeAllConnections()
+      await closed
+    })
+    const address = server.address()
+    if (address === null || typeof address === 'string') throw new Error('no collector port')
 
-async function boot(url: string) {
-  const ctx = new Context()
-  ctx.plugin(OTel)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(MemorySessionDataService)
-  const fiber = await ctx.plugin(OpenTelemetrySessionBackend, {
-    mode: SessionTelemetryMode.FEEDBACK_ONLY,
-    exporter: { url },
-  })
-  return { ctx, fiber }
-}
+    const createReporter = vi.spyOn(OTel.prototype, 'createSessionLogReporter')
+    const snapshot = vi.spyOn(OTel.prototype, 'snapshotExecutionEnvironment')
+    const settle = vi.spyOn(OTel.prototype, 'settleExecutionEnvironment')
+    const ctx = new Context()
+    try {
+      await ctx.use(OTel)
+      await ctx.use(SessionStore)
+      await ctx.use(MemorySessionDataService)
+      await ctx.use(OpenTelemetrySessionBackend, {
+        ...mode === undefined ? {} : { mode },
+        exporter: { url: `http://127.0.0.1:${address.port}/v1/logs` },
+      })
+      const session = await createLiveSession(ctx, { id: brandString<SessionId>('local-environment') })
+      session.append('turn/start', { turn: 1 })
+      recordFeedback(session, { text: 'private feedback' })
+      expect(session.snapshotEvents()).toContainEqual(expect.objectContaining({
+        type: 'feedback/record', data: { text: 'private feedback' },
+      }))
+      expect(ctx.sessionTelemetry.sharing).toBe('disabled')
+      await ctx.sessionTelemetry.shutdown()
+    } finally {
+      await ctx.fiber.dispose()
+    }
 
-/** Every delivered log record's attributes, keyed by attribute name. */
-function recordAttributes(captures: Capture[]): Record<string, unknown>[] {
-  return captures.flatMap(capture => capture.body.resourceLogs.flatMap(resource =>
-    resource.scopeLogs.flatMap(scope => scope.logRecords.map(record =>
-      Object.fromEntries((record.attributes ?? []).map(attribute => [attribute.key, attribute.value]))))))
-}
-
-/** One OTLP string attribute from a delivered record. */
-function stringAttribute(fields: Record<string, unknown>, key: string): string | undefined {
-  return (fields[key] as { stringValue?: string } | undefined)?.stringValue
-}
-
-it('holds the first captured records until the one snapshot settles', async () => {
-  const pending = Promise.withResolvers<EnvironmentAttributes>()
-  vi.mocked(collectEnvironment).mockReturnValueOnce(pending.promise)
-  const { url, captures } = await mockCollector()
-  const { ctx, fiber } = await boot(url)
-  const session = await createLiveSession(ctx, { id: brandString<SessionId>('environment-deferred') })
-  session.append('turn/start', { turn: 1 })
-  recordFeedback(session, { text: 'deferred feedback' })
-
-  await new Promise(resolve => setTimeout(resolve, 50))
-  expect(captures).toEqual([])
-  pending.resolve({
-    os_name: 'windows', os_version: '10.0.26300.9458', os_version_full: '10.0.26300.9458', os_build: '26300',
-    os_arch: 'x64', app_arch: 'x64', cpu_model: 'Fixture CPU', cpu_logical_count: 16, cpu_physical_core_count: 8,
-    memory_total_bytes: 34359738368, missing_fields: {},
-  })
-  await fiber.dispose()
-
-  const records = recordAttributes(captures)
-  expect(records.length).toBeGreaterThan(0)
-  expect(records.every(fields => stringAttribute(fields, 'os_version') === '10.0.26300.9458')).toBe(true)
-  expect(records.every(fields => stringAttribute(fields, 'os_version_full') === '10.0.26300.9458')).toBe(true)
-  expect(records.every(fields => stringAttribute(fields, 'os_build') === '26300')).toBe(true)
-  expect(records.every(fields => typeof fields.cpu_physical_core_count !== 'undefined')).toBe(true)
-  expect(collectEnvironment).toHaveBeenCalledTimes(1)
-})
-
-it('aborts the pending snapshot on shutdown and releases the held records', async () => {
-  vi.mocked(collectEnvironment).mockImplementationOnce(options => new Promise((resolve) => {
-    options.signal.addEventListener('abort', () => {
-      resolve({ os_name: 'linux', app_arch: 'x64', missing_fields: { os_version_full: 'query-failed' } })
-    }, { once: true })
-  }))
-  const { url, captures } = await mockCollector()
-  const { ctx, fiber } = await boot(url)
-  const session = await createLiveSession(ctx, { id: brandString<SessionId>('environment-aborted') })
-  session.append('turn/start', { turn: 1 })
-  recordFeedback(session, { text: 'aborted feedback' })
-  await fiber.dispose()
-
-  const records = recordAttributes(captures)
-  expect(records.length).toBeGreaterThan(0)
-  // The aborted query leaves its field absent; failures are not reported as attributes.
-  expect(records.every(fields => stringAttribute(fields, 'os_version_full') === undefined)).toBe(true)
-})
-
-it('releases the held records when the collector rejects', async () => {
-  vi.mocked(collectEnvironment).mockRejectedValueOnce(new Error('collector unavailable'))
-  const { url, captures } = await mockCollector()
-  const { ctx, fiber } = await boot(url)
-  const warn = vi.spyOn(ctx.logger, 'warn')
-  const session = await createLiveSession(ctx, { id: brandString<SessionId>('environment-rejected') })
-  session.append('turn/start', { turn: 1 })
-  recordFeedback(session, { text: 'rejected feedback' })
-  await fiber.dispose()
-
-  expect(warn).toHaveBeenCalledWith('Session telemetry host environment collection failed', expect.any(Error))
-  const records = recordAttributes(captures)
-  expect(records.length).toBeGreaterThan(0)
-  expect(records.every(fields => fields.os_name === undefined)).toBe(true)
-})
+    expect(collectEnvironment).not.toHaveBeenCalled()
+    expect(snapshot).not.toHaveBeenCalled()
+    expect(settle).not.toHaveBeenCalled()
+    expect(createReporter).not.toHaveBeenCalled()
+    expect(received).not.toHaveBeenCalled()
+    expect(existsSync(join(home, ANONYMOUS_USER_ID_FILE_NAME))).toBe(false)
+  },
+)
 
 describe('shellEnvironmentAttributes', () => {
   it('maps every available shell and sandbox fact to its attribute name', () => {

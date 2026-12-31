@@ -22,10 +22,10 @@ describe('removed DeepSeek Session-log contribution', () => {
   it.each([undefined, false, true])('does not prepare history with legacy enabled=%s', async (enabled) => {
     const ctx = new Context()
     contexts.push(ctx)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(DeepSeekLlmApiExtensionRegistry)
-    const plugin = await ctx.plugin(SessionLogDeepSeek, enabled === undefined ? {} : { enabled })
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(DeepSeekLlmApiExtensionRegistry)
+    const plugin = await ctx.use(SessionLogDeepSeek, enabled === undefined ? {} : { enabled })
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('local-history'), meta: { cwd: '/private/workspace' } })
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'private local history' }], source: { kind: 'user' },

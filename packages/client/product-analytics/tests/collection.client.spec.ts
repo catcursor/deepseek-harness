@@ -16,7 +16,7 @@ it.each([false, true])('does not collect or open Remote streams in desktop=%s', 
   const watchPolicy = vi.fn()
   const stream = vi.fn()
   ctx.provide('remote', { productAnalytics: { report, watchPolicy }, $stream: stream } as never)
-  await ctx.plugin(Analytics)
+  await ctx.use(Analytics)
   expect(ctx.productAnalytics.enabled).toBe(false)
   ctx.productAnalytics.track('desktop_app_launch', {})
   ctx.productAnalytics.track('plugin_install_click', { input_value: 'private-package' }, 123)

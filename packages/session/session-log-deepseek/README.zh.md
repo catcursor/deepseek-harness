@@ -28,8 +28,6 @@ kind: "package-reference"
 
 `enabled` 默认为 `false`。仅为兼容旧 profile 接受 `enabled: true` 和 `maxBytes`，它们不会启用上传。
 
-默认仅 `deepseek.com` 及其子域名符合条件。要允许其他模型主机，请在启动进程的环境中设置 `DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS`，例如 `DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS='gateway.example;models.example' dsh web`。各项以分号分隔，每项精确匹配一个主机名，对该主机的所有端口生效。可填写纯 DNS 主机名、IPv4 地址或带方括号的 IPv6 地址。插件会忽略首尾空白与空项，按 URL 主机名规则规范化各项，并在启动时拒绝无效列表。对于非空列表，插件会在启动时记录一条警告，列出允许的主机。上传开关与请求排除规则仍然生效。取消设置该变量并重新启动 DSH 即可恢复默认值。
-
 <a id="request-field"></a>
 ## 请求字段
 

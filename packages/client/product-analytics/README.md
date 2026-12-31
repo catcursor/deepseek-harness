@@ -28,7 +28,7 @@ Both Host `enabled()` and renderer `enabled` always return `false`, including wi
 <a id="navigation-preset-and-new-session-events"></a>
 ### Navigation, preset, and new-session events
 
-Existing UI callers may retain typed event names; no event is sent or retained.
+Existing UI callers can still use typed event names. The service discards navigation, preset-switch and new-session events without storing or sending them.
 
 <a id="understand-the-implementation"></a>
 ## Understand the implementation

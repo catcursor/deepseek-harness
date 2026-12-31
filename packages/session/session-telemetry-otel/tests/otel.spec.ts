@@ -17,9 +17,9 @@ it('defaults to disabled and cannot restore sharing through a legacy feedback co
   contexts.push(ctx)
   const createSessionLogReporter = vi.fn(() => { throw new Error('must not construct an exporter') })
   ctx.provide('otel', { createSessionLogReporter } as never)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(MemorySessionDataService)
-  const fiber = await ctx.plugin(Backend, {
+  await ctx.use(SessionStore)
+  await ctx.use(MemorySessionDataService)
+  const fiber = await ctx.use(Backend, {
     mode: SessionTelemetryMode.FEEDBACK_ONLY,
     exporter: { url: 'https://collector.invalid/v1/logs' },
     processor: { scheduledDelayMillis: 1, maxExportBatchSize: 1 },
@@ -36,7 +36,7 @@ it('defaults to disabled and cannot restore sharing through a legacy feedback co
 it('mounts and disposes without an OTel provider, Session store, or collector', async () => {
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(Backend, { mode: SessionTelemetryMode.FEEDBACK_ONLY })
+  await ctx.use(Backend, { mode: SessionTelemetryMode.FEEDBACK_ONLY })
   expect(ctx.sessionTelemetry.sharing).toBe('disabled')
   await ctx.sessionTelemetry.shutdown()
 })

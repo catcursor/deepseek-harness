@@ -109,5 +109,5 @@ export class SessionLogDeepSeekService extends Service {
  * @param config - legacy configuration; cannot enable uploads.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  await ctx.plugin(SessionLogDeepSeekService, config)
+  await ctx.use(SessionLogDeepSeekService, config)
 }

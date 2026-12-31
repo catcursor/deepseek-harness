@@ -28,7 +28,7 @@ kind: "package-reference"
 <a id="navigation-preset-and-new-session-events"></a>
 ### 导航、预设和新会话事件
 
-现有界面调用方可保留事件名称类型；不会发送或保留事件。
+现有界面仍可使用带类型的事件名。导航、预设切换和新会话事件均不会被保存或发送。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
